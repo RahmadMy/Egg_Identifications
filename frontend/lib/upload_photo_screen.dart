@@ -131,7 +131,11 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen> {
         'Pastikan Flask berjalan di port 8000.',
       );
     } catch (e) {
-      _handleError('Terjadi kesalahan: $e');
+      String cleanMsg = e.toString();
+      if (cleanMsg.startsWith('Exception: ')) {
+        cleanMsg = cleanMsg.substring(11);
+      }
+      _handleError(cleanMsg);
     }
   }
 

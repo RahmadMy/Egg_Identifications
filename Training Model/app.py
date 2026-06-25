@@ -56,6 +56,74 @@ def allowed_file(filename: str) -> bool:
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXT
 
 
+def is_egg_present(img_bgr) -> bool:
+    """
+    Memvalidasi apakah gambar mengandung objek berbentuk telur menggunakan
+    analisis kontur OpenCV (ukuran, circularity, solidity, dan aspect ratio).
+    """
+    try:
+        h, w = img_bgr.shape[:2]
+        img_area = h * w
+        
+        # 1. Konversi ke grayscale dan blur untuk mengurangi noise
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (9, 9), 0)
+        
+        # 2. Binarisasi menggunakan Otsu Thresholding & Canny Edge Detection
+        _, thresh = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        edges = cv2.Canny(blurred, 30, 150)
+        
+        # 3. Cari kontur terluar dari kedua hasil binarisasi
+        contours_thresh, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours_edges, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        
+        all_contours = list(contours_thresh) + list(contours_edges)
+        
+        for cnt in all_contours:
+            # A. Filter berdasarkan area (tidak terlalu kecil & tidak memenuhi seluruh layar)
+            area = cv2.contourArea(cnt)
+            if area < img_area * 0.015 or area > img_area * 0.85:
+                continue
+                
+            # B. Filter keliling (perimeter)
+            perimeter = cv2.arcLength(cnt, True)
+            if perimeter == 0:
+                continue
+                
+            # C. Hitung Circularity (Lingkaran sempurna = 1.0, oval telur berkisar 0.35 - 0.98)
+            circularity = 4 * np.pi * area / (perimeter ** 2)
+            if not (0.35 < circularity < 0.98):
+                continue
+                
+            # E. Hitung Solidity (Kecembungan/Convexity. Telur sangat cembung, solidity tinggi > 0.8)
+            hull = cv2.convexHull(cnt)
+            hull_area = cv2.contourArea(hull)
+            if hull_area == 0:
+                continue
+            solidity = area / hull_area
+            if solidity < 0.80:
+                continue
+                
+            # F. Hitung Aspect Ratio dari Bounding Box (Telur berbentuk oval, AR w/h atau h/w berkisar 1.05 - 1.85)
+            _, _, w_box, h_box = cv2.boundingRect(cnt)
+            if h_box == 0 or w_box == 0:
+                continue
+            aspect_ratio = float(w_box) / h_box if w_box > h_box else float(h_box) / w_box
+            if aspect_ratio > 1.85:
+                continue
+                
+            # Jika lolos semua pengecekan, objek valid sebagai telur
+            print(f"[EGG VALIDATION] Deteksi Berhasil: Area={area:.1f}, Circ={circularity:.3f}, Solid={solidity:.3f}, AR={aspect_ratio:.2f}")
+            return True
+            
+        print("[EGG VALIDATION] Gagal mendeteksi bentuk telur pada gambar.")
+        return False
+    except Exception as e:
+        print(f"[EGG VALIDATION] Error saat validasi: {str(e)}")
+        # Jika terjadi error dalam memproses, ijinkan lewat agar tidak crash/macet total
+        return True
+
+
 def predict_from_array(img_rgb: np.ndarray) -> dict:
     """Terima array RGB (H, W, 3), kembalikan dict hasil prediksi."""
     img = cv2.resize(img_rgb, IMG_SIZE).astype(np.float32) / 255.0
@@ -113,6 +181,12 @@ def predict():
 
         if img_bgr is None:
             return jsonify({"error": "Gagal membaca gambar. Pastikan file valid."}), 400
+
+        # Validasi apakah gambar mengandung objek berbentuk telur
+        if not is_egg_present(img_bgr):
+            return jsonify({
+                "error": "Gambar tidak terdeteksi sebagai telur. Pastikan objek telur berada di tengah frame dengan pencahayaan yang cukup."
+            }), 400
 
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
