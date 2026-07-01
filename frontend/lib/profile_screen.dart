@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'user_session.dart';
 import 'login_screen.dart';
+import 'app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,6 +16,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
 
+  // 10 premium avatar URLs
+  final List<String> _avatars = [
+    'https://api.dicebear.com/7.x/bottts/png?seed=Egg1',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Egg2',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Egg3',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Egg4',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Egg5',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Felix',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Aneka',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Jack',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Sophie',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Leo',
+  ];
+
   void _logout() {
     UserSession.user = null;
     UserSession.token = null;
@@ -22,6 +37,97 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context,
       MaterialPageRoute(builder: (context) => const LoginScreen()),
       (route) => false,
+    );
+  }
+
+  void _selectAvatar(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Pilih Gambar Profil',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Pilih salah satu dari 10 avatar premium',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 24),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                ),
+                itemCount: _avatars.length,
+                itemBuilder: (context, index) {
+                  final avatarUrl = _avatars[index];
+                  final isSelected = UserSession.user?['avatar_url'] == avatarUrl;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        UserSession.user?['avatar_url'] = avatarUrl;
+                      });
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : Colors.transparent,
+                          width: 3,
+                        ),
+                        boxShadow: isSelected ? AppShadows.glow(AppColors.primary) : null,
+                      ),
+                      child: ClipOval(
+                        child: Container(
+                          color: AppColors.surfaceVariant,
+                          child: Image.network(
+                            avatarUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(Icons.person, color: AppColors.textTertiary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -42,15 +148,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
               ),
-              backgroundColor: Colors.white,
-              title: const Text(
-                'Edit Profil',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
-                ),
+              backgroundColor: AppColors.surface,
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.edit_rounded, color: AppColors.primary, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Edit Profil',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      fontSize: 18,
+                    ),
+                  ),
+                ],
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -58,94 +177,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     TextField(
                       controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Nama Lengkap',
-                        prefixIcon: const Icon(Icons.person_outline, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                        ),
+                      decoration: buildInputDecoration(
+                        hintText: 'Nama Lengkap',
+                        prefixIcon: Icons.person_outline_rounded,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: emailController,
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: const Icon(Icons.email_outlined, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                        ),
+                      decoration: buildInputDecoration(
+                        hintText: 'Email',
+                        prefixIcon: Icons.email_outlined,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    const Divider(color: Color(0xFFE5E7EB)),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
+                    const Divider(color: AppColors.border),
+                    const SizedBox(height: 14),
                     const Text(
                       'Ubah Password (Opsional)',
                       style: TextStyle(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         fontSize: 14,
-                        color: Color(0xFF4B5563),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: oldPasswordController,
                       obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: 'Password Lama',
-                        prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                        ),
+                      decoration: buildInputDecoration(
+                        hintText: 'Password Lama',
+                        prefixIcon: Icons.lock_outline_rounded,
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: newPasswordController,
                       obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: 'Password Baru',
-                        prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                        ),
+                      decoration: buildInputDecoration(
+                        hintText: 'Password Baru',
+                        prefixIcon: Icons.lock_outline_rounded,
                       ),
                     ),
                   ],
@@ -156,12 +227,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: () => Navigator.pop(context, false),
                   child: const Text(
                     'Batal',
-                    style: TextStyle(color: Color(0xFF6B7280)),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -170,7 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text(
                     'Simpan',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -222,7 +294,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           throw Exception(errBody['message'] ?? 'Gagal memperbarui password');
         }
         
-        // Update local password representation
         UserSession.user?['password'] = newPassword;
       }
 
@@ -233,10 +304,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Profil berhasil diperbarui!'),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                  const SizedBox(width: 10),
+                  const Text('Profil berhasil diperbarui!'),
+                ],
+              ),
+              backgroundColor: AppColors.success,
             ),
           );
         }
@@ -257,7 +333,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profil diperbarui secara lokal (Backend Offline).'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppColors.warning,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -282,364 +358,362 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final String email = user['email'] ?? '';
     final String password = user['password'] ?? '';
     final int userId = user['id'] ?? 1;
+    final String? avatarUrl = user['avatar_url'];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1F2937), size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.egg_alt, color: Colors.amber, size: 24),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Profil',
-              style: TextStyle(
-                color: Color(0xFF1F2937),
-                fontWeight: FontWeight.w800,
-                fontSize: 20,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.bg,
+      appBar: buildPremiumAppBar(
+        context: context,
+        title: 'Profil',
+        titleIcon: Icons.person_rounded,
       ),
       body: SafeArea(
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
             : SingleChildScrollView(
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 1. Sleek User Header Card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          // Top colored stripe
-                          Container(
-                            height: 100,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                    StaggeredFadeSlide(
+                      index: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          boxShadow: AppShadows.soft,
+                        ),
+                        child: Column(
+                          children: [
+                            // Top colored stripe
+                            Container(
+                              height: 100,
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.primaryGradient,
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
                               ),
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
                             ),
-                          ),
-                          // Avatar overlapping the stripe
-                          Transform.translate(
-                            offset: const Offset(0, -50),
-                            child: Column(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
+                            // Avatar overlapping the stripe
+                            Transform.translate(
+                              offset: const Offset(0, -50),
+                              child: Column(
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => _selectAvatar(context),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(5),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Stack(
+                                        children: [
+                                          Container(
+                                            width: 100,
+                                            height: 100,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.surfaceVariant,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: AppColors.border, width: 1.5),
+                                            ),
+                                            child: ClipOval(
+                                              child: avatarUrl != null
+                                                  ? Image.network(
+                                                      avatarUrl,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (context, error, stackTrace) =>
+                                                          const Icon(Icons.person_rounded, size: 65, color: AppColors.primary),
+                                                    )
+                                                  : const Icon(
+                                                      Icons.person_rounded,
+                                                      size: 65,
+                                                      color: AppColors.primary,
+                                                    ),
+                                            ),
+                                          ),
+                                          // Edit overlay icon
+                                          Positioned(
+                                            bottom: 0,
+                                            right: 0,
+                                            child: Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: const BoxDecoration(
+                                                color: AppColors.primary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.camera_alt_rounded,
+                                                color: Colors.white,
+                                                size: 16,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                  child: Container(
-                                    width: 100,
-                                    height: 100,
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEEF2F6),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
+                                      color: AppColors.successLight,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: AppColors.success.withOpacity(0.3), width: 1),
                                     ),
-                                    child: const Icon(
-                                      Icons.person_rounded,
-                                      size: 65,
-                                      color: Color(0xFF6366F1),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF1F2937),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFECFDF5),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFFA7F3D0), width: 1),
-                                  ),
-                                  child: const Text(
-                                    'Anggota Aktif',
-                                    style: TextStyle(
-                                      color: Color(0xFF059669),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
+                                    child: const Text(
+                                      'Anggota Aktif',
+                                      style: TextStyle(
+                                        color: AppColors.success,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
                     
                     // 2. Account Details Card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Informasi Akun',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1F2937),
+                    StaggeredFadeSlide(
+                      index: 1,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          boxShadow: AppShadows.soft,
+                        ),
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Informasi Akun',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 20),
-                          
-                          // ID Row
-                          _buildDetailRow(
-                            icon: Icons.fingerprint_rounded,
-                            iconColor: const Color(0xFFF59E0B),
-                            label: 'ID User',
-                            value: '#$userId',
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12.0),
-                            child: Divider(color: Color(0xFFF3F4F6), height: 1),
-                          ),
-                          
-                          // Email Row
-                          _buildDetailRow(
-                            icon: Icons.alternate_email_rounded,
-                            iconColor: const Color(0xFF3B82F6),
-                            label: 'Email',
-                            value: email,
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12.0),
-                            child: Divider(color: Color(0xFFF3F4F6), height: 1),
-                          ),
-                          
-                          // Password Row
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444).withOpacity(0.1),
-                                  shape: BoxShape.circle,
+                            const SizedBox(height: 20),
+                            
+                            // ID Row
+                            _buildDetailRow(
+                              icon: Icons.fingerprint_rounded,
+                              iconColor: AppColors.warning,
+                              label: 'ID User',
+                              value: '#$userId',
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12.0),
+                              child: Divider(color: AppColors.borderLight, height: 1),
+                            ),
+                            
+                            // Email Row
+                            _buildDetailRow(
+                              icon: Icons.alternate_email_rounded,
+                              iconColor: AppColors.info,
+                              label: 'Email',
+                              value: email,
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12.0),
+                              child: Divider(color: AppColors.borderLight, height: 1),
+                            ),
+                            
+                            // Password Row
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.errorLight,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.lock_person_rounded,
+                                    color: AppColors.error,
+                                    size: 20,
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.lock_person_rounded,
-                                  color: Color(0xFFEF4444),
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Password',
-                                      style: TextStyle(
-                                        color: Color(0xFF9CA3AF),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Password',
+                                        style: TextStyle(
+                                          color: AppColors.textTertiary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      _obscurePassword ? '••••••••••••' : password,
-                                      style: const TextStyle(
-                                        color: Color(0xFF374151),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        _obscurePassword ? '••••••••••••' : password,
+                                        style: const TextStyle(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                  color: const Color(0xFF9CA3AF),
-                                  size: 20,
+                                IconButton(
+                                  icon: Icon(
+                                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    color: AppColors.textTertiary,
+                                    size: 20,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                  constraints: const BoxConstraints(),
+                                  padding: EdgeInsets.zero,
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
-                                constraints: const BoxConstraints(),
-                                padding: EdgeInsets.zero,
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
                     
                     // 3. Settings & Actions Card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pengaturan & Aksi',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1F2937),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          
-                          // Edit Profil Tile
-                          InkWell(
-                            onTap: _showEditDialog,
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF6366F1).withOpacity(0.1),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.edit_rounded,
-                                      color: Color(0xFF6366F1),
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  const Expanded(
-                                    child: Text(
-                                      'Edit Profil',
-                                      style: TextStyle(
-                                        color: Color(0xFF1F2937),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.arrow_forward_ios_rounded,
-                                    color: Color(0xFF9CA3AF),
-                                    size: 16,
-                                  ),
-                                ],
+                    StaggeredFadeSlide(
+                      index: 2,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          boxShadow: AppShadows.soft,
+                        ),
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Pengaturan & Aksi',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
                               ),
                             ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8.0),
-                            child: Divider(color: Color(0xFFF3F4F6), height: 1),
-                          ),
-                          
-                          // Logout Tile
-                          InkWell(
-                            onTap: _logout,
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEF4444).withOpacity(0.1),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.logout_rounded,
-                                      color: Color(0xFFEF4444),
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  const Expanded(
-                                    child: Text(
-                                      'Keluar Akun (Logout)',
-                                      style: TextStyle(
-                                        color: Color(0xFFEF4444),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
+                            const SizedBox(height: 20),
+                            
+                            // Edit Profil Tile
+                            InkWell(
+                              onTap: _showEditDialog,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primarySurface,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.edit_rounded,
+                                        color: AppColors.primary,
+                                        size: 20,
                                       ),
                                     ),
-                                  ),
-                                  const Icon(
-                                    Icons.arrow_forward_ios_rounded,
-                                    color: Color(0xFFEF4444),
-                                    size: 16,
-                                  ),
-                                ],
+                                    const SizedBox(width: 14),
+                                    const Expanded(
+                                      child: Text(
+                                        'Edit Profil',
+                                        style: TextStyle(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      color: AppColors.textTertiary,
+                                      size: 16,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8.0),
+                              child: Divider(color: AppColors.borderLight, height: 1),
+                            ),
+                            
+                            // Logout Tile
+                            InkWell(
+                              onTap: _logout,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.errorLight,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.logout_rounded,
+                                        color: AppColors.error,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    const Expanded(
+                                      child: Text(
+                                        'Keluar Akun (Logout)',
+                                        style: TextStyle(
+                                          color: AppColors.error,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      color: AppColors.error,
+                                      size: 16,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -679,7 +753,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 label,
                 style: const TextStyle(
-                  color: Color(0xFF9CA3AF),
+                  color: AppColors.textTertiary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -688,7 +762,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 value,
                 style: const TextStyle(
-                  color: Color(0xFF374151),
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                 ),

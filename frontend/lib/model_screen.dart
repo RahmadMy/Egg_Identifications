@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'app_theme.dart';
 
 class ModelScreen extends StatefulWidget {
   const ModelScreen({super.key});
@@ -8,75 +11,150 @@ class ModelScreen extends StatefulWidget {
 }
 
 class _ModelScreenState extends State<ModelScreen> {
-  // active model: false for EGG V1 (lalu), true for EGG V2 (terbaru)
-  bool _isV2 = true;
+  List<dynamic> _models = [];
+  int _selectedModelIndex = 0;
+  bool _isLoading = true;
 
-  // Data for EGG V1
-  final Map<String, dynamic> _v1Data = {
-    'name': 'EGG V1',
-    'status': 'Model Sebelumnya',
-    'accuracy': 0.82,
-    'precision': 0.80,
-    'recall': 0.84,
-    'lastUpdate': '2 Mei 2024',
-    'dataset': '5,000 Gambar Telur',
-    'inferenceTime': '120 ms',
-    'precisionHistory': [0.55, 0.65, 0.70, 0.74, 0.78, 0.80],
-    'accuracyHistory': [0.50, 0.62, 0.68, 0.75, 0.79, 0.82],
-  };
+  @override
+  void initState() {
+    super.initState();
+    _fetchModels();
+  }
 
-  // Data for EGG V2
-  final Map<String, dynamic> _v2Data = {
-    'name': 'EGG V2',
-    'status': 'Model Terbaru (Aktif)',
-    'accuracy': 0.94,
-    'precision': 0.92,
-    'recall': 0.91,
-    'lastUpdate': '18 Juni 2026',
-    'dataset': '25,000 Gambar Telur',
-    'inferenceTime': '45 ms',
-    'precisionHistory': [0.60, 0.72, 0.78, 0.84, 0.89, 0.92],
-    'accuracyHistory': [0.58, 0.70, 0.81, 0.87, 0.91, 0.94],
-  };
+  Future<void> _fetchModels() async {
+    try {
+      const String apiUrl = 'http://localhost:5000/api/models';
+      final response = await http.get(Uri.parse(apiUrl));
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        if (mounted) {
+          setState(() {
+            if (data.isNotEmpty) {
+              _models = data;
+              // default to latest model (last element)
+              _selectedModelIndex = _models.length - 1;
+            } else {
+              _models = _getDefaultModels();
+              _selectedModelIndex = 1;
+            }
+            _isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _models = _getDefaultModels();
+            _selectedModelIndex = 1;
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _models = _getDefaultModels();
+          _selectedModelIndex = 1;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  List<dynamic> _getDefaultModels() {
+    return [
+      {
+        'id': 1,
+        'name_model': 'EGG V1',
+        'akurasi': 0.82,
+        'precision': 0.80,
+        'recall': 0.84,
+        'last_update': '2024-05-02T00:00:00.000Z',
+        'status': 'Model Sebelumnya',
+        'dataset': '5,000 Gambar Telur',
+        'inferenceTime': '120 ms',
+      },
+      {
+        'id': 2,
+        'name_model': 'EGG V2',
+        'akurasi': 0.94,
+        'precision': 0.92,
+        'recall': 0.91,
+        'last_update': '2026-06-18T00:00:00.000Z',
+        'status': 'Model Terbaru (Aktif)',
+        'dataset': '25,000 Gambar Telur',
+        'inferenceTime': '45 ms',
+      }
+    ];
+  }
+
+  String _formatDate(String? rawDate) {
+    if (rawDate == null || rawDate.isEmpty) return 'Tidak Diketahui';
+    try {
+      final dateTime = DateTime.parse(rawDate);
+      final months = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      return '${dateTime.day} ${months[dateTime.month - 1]} ${dateTime.year}';
+    } catch (e) {
+      return rawDate;
+    }
+  }
+
+  List<double> _generateHistory(double finalVal, bool isAccuracy) {
+    // Generate 6 epochs leading up to the final accuracy/precision score
+    final diff = isAccuracy ? 0.06 : 0.05;
+    return [
+      (finalVal - diff * 5).clamp(0.1, 1.0),
+      (finalVal - diff * 4).clamp(0.1, 1.0),
+      (finalVal - diff * 3).clamp(0.1, 1.0),
+      (finalVal - diff * 2).clamp(0.1, 1.0),
+      (finalVal - diff).clamp(0.1, 1.0),
+      finalVal,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    final currentData = _isV2 ? _v2Data : _v1Data;
-    final primaryColor = _isV2 ? const Color(0xFF6366F1) : const Color(0xFF4B5563);
-    final accentColor = _isV2 ? const Color(0xFF8B5CF6) : const Color(0xFF9CA3AF);
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: buildPremiumAppBar(
+          context: context,
+          title: 'Model',
+          titleIcon: Icons.egg_alt_rounded,
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    }
+
+    final currentModel = _models[_selectedModelIndex];
+    final String name = currentModel['name_model'] ?? 'Unknown Model';
+    final double accuracy = double.tryParse(currentModel['akurasi']?.toString() ?? '0.0') ?? 0.0;
+    final double precision = double.tryParse(currentModel['precision']?.toString() ?? '0.0') ?? 0.0;
+    final double recall = double.tryParse(currentModel['recall']?.toString() ?? '0.0') ?? 0.0;
+    final String dateString = _formatDate(currentModel['last_update']);
+
+    // Check custom fields or default values
+    final String status = currentModel['status'] ?? 
+        (_selectedModelIndex == _models.length - 1 ? 'Model Terbaru (Aktif)' : 'Model Backup');
+    final String dataset = currentModel['dataset'] ?? 
+        (name.contains('V2') || accuracy > 0.9 ? '25,000 Gambar Telur' : '5,000 Gambar Telur');
+    final String inferenceTime = currentModel['inferenceTime'] ?? 
+        (name.contains('V2') || accuracy > 0.9 ? '45 ms' : '120 ms');
+
+    final accuracyHistory = _generateHistory(accuracy, true);
+    final precisionHistory = _generateHistory(precision, false);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1F2937), size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.egg_alt, color: Colors.amber, size: 24),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Model',
-              style: TextStyle(
-                color: Color(0xFF1F2937),
-                fontWeight: FontWeight.w800,
-                fontSize: 20,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.bg,
+      appBar: buildPremiumAppBar(
+        context: context,
+        title: 'Model',
+        titleIcon: Icons.egg_alt_rounded,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -84,34 +162,49 @@ class _ModelScreenState extends State<ModelScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Creative Sliding Switcher
-              _buildCreativeSwitcher(),
+              // 1. Creative Sliding/Pill Switcher
+              StaggeredFadeSlide(
+                index: 0,
+                child: _buildDynamicSwitcher(),
+              ),
               const SizedBox(height: 24),
 
               // 2. Active Model Card with details
-              _buildModelInfoCard(currentData, primaryColor, accentColor),
+              StaggeredFadeSlide(
+                index: 1,
+                child: _buildModelInfoCard(name, status, dataset, inferenceTime),
+              ),
               const SizedBox(height: 24),
 
               // 3. Metric: Precision
-              _buildMetricChartCard(
-                title: 'Precision',
-                value: currentData['precision'],
-                history: List<double>.from(currentData['precisionHistory']),
-                color: primaryColor,
+              StaggeredFadeSlide(
+                index: 2,
+                child: _buildMetricChartCard(
+                  title: 'Precision',
+                  value: precision,
+                  history: precisionHistory,
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(height: 20),
 
               // 4. Metric: Accuracy
-              _buildMetricChartCard(
-                title: 'Accuracy',
-                value: currentData['accuracy'],
-                history: List<double>.from(currentData['accuracyHistory']),
-                color: accentColor,
+              StaggeredFadeSlide(
+                index: 3,
+                child: _buildMetricChartCard(
+                  title: 'Accuracy',
+                  value: accuracy,
+                  history: accuracyHistory,
+                  color: AppColors.accent,
+                ),
               ),
               const SizedBox(height: 24),
 
               // 5. Additional Metrics (Recall & Last Update)
-              _buildAdditionalMetricsCard(currentData),
+              StaggeredFadeSlide(
+                index: 4,
+                child: _buildAdditionalMetricsCard(recall, dateString),
+              ),
             ],
           ),
         ),
@@ -119,143 +212,75 @@ class _ModelScreenState extends State<ModelScreen> {
     );
   }
 
-  // A premium glassmorphic/sliding pill switcher to swap models
-  Widget _buildCreativeSwitcher() {
+  Widget _buildDynamicSwitcher() {
     return Container(
-      height: 60,
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-      ),
-      child: Stack(
-        children: [
-          // Moving Indicator background
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: _isV2 ? Alignment.centerRight : Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF6366F1).withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
+      height: 55,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _models.length,
+        itemBuilder: (context, index) {
+          final model = _models[index];
+          final isSelected = index == _selectedModelIndex;
+          final name = model['name_model'] ?? 'Model ${index + 1}';
+          
+          return GestureDetector(
+            onTap: () {
+              setState(() {
+                _selectedModelIndex = index;
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: isSelected ? AppColors.primaryGradient : null,
+                color: isSelected ? null : AppColors.surface,
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(
+                  color: isSelected ? Colors.transparent : AppColors.border,
+                  width: 1,
+                ),
+                boxShadow: isSelected ? AppShadows.glow(AppColors.primary) : null,
+              ),
+              child: Center(
+                child: Row(
+                  children: [
+                    Icon(
+                      isSelected ? Icons.auto_awesome_rounded : Icons.history_rounded,
+                      size: 16,
+                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : AppColors.textSecondary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-          
-          // Labels
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (_isV2) {
-                      setState(() {
-                        _isV2 = false;
-                      });
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.history_rounded,
-                          size: 18,
-                          color: _isV2 ? const Color(0xFF6B7280) : Colors.white,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'EGG V1 (Lalu)',
-                          style: TextStyle(
-                            color: _isV2 ? const Color(0xFF4B5563) : Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (!_isV2) {
-                      setState(() {
-                        _isV2 = true;
-                      });
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 18,
-                          color: _isV2 ? Colors.white : const Color(0xFF6B7280),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'EGG V2 (Baru)',
-                          style: TextStyle(
-                            color: _isV2 ? Colors.white : const Color(0xFF4B5563),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildModelInfoCard(Map<String, dynamic> data, Color primaryColor, Color accentColor) {
+  Widget _buildModelInfoCard(String name, String status, String dataset, String inferenceTime) {
+    final bool isActive = status.contains('Aktif') || _selectedModelIndex == _models.length - 1;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,43 +291,43 @@ class _ModelScreenState extends State<ModelScreen> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: Text(
-                  data['name'],
-                  key: ValueKey<String>(data['name']),
+                  name,
+                  key: ValueKey<String>(name),
                   style: const TextStyle(
                     fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF1F2937),
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -0.5,
                   ),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _isV2 ? Colors.green.withOpacity(0.1) : Colors.amber.withOpacity(0.1),
+                  color: isActive ? AppColors.successLight : AppColors.warningLight,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: _isV2 ? Colors.green.withOpacity(0.3) : Colors.amber.withOpacity(0.3),
+                    color: (isActive ? AppColors.success : AppColors.warning).withOpacity(0.3),
                   ),
                 ),
                 child: Row(
                   children: [
-                    if (_isV2)
+                    if (isActive)
                       Container(
                         width: 8,
                         height: 8,
                         margin: const EdgeInsets.only(right: 6),
                         decoration: const BoxDecoration(
-                          color: Colors.green,
+                          color: AppColors.success,
                           shape: BoxShape.circle,
                         ),
                       ),
                     Text(
-                      _isV2 ? 'Active' : 'Backup',
+                      isActive ? 'Active' : 'Backup',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: _isV2 ? Colors.green.shade700 : Colors.amber.shade700,
+                        color: isActive ? AppColors.success : AppColors.warning,
                       ),
                     ),
                   ],
@@ -312,28 +337,28 @@ class _ModelScreenState extends State<ModelScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            data['status'],
-            style: TextStyle(
+            status,
+            style: const TextStyle(
               fontSize: 14,
-              color: Colors.grey.shade500,
+              color: AppColors.textTertiary,
               fontWeight: FontWeight.w500,
             ),
           ),
-          const Divider(height: 28, thickness: 1, color: Color(0xFFE5E7EB)),
+          const Divider(height: 28, thickness: 1, color: AppColors.borderLight),
           Row(
             children: [
               Expanded(
                 child: _buildInfoItem(
                   icon: Icons.storage_rounded,
                   label: 'Dataset',
-                  value: data['dataset'],
+                  value: dataset,
                 ),
               ),
               Expanded(
                 child: _buildInfoItem(
                   icon: Icons.speed_rounded,
                   label: 'Inference',
-                  value: data['inferenceTime'],
+                  value: inferenceTime,
                 ),
               ),
             ],
@@ -349,10 +374,10 @@ class _ModelScreenState extends State<ModelScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
+            color: AppColors.surfaceVariant,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 20, color: const Color(0xFF4B5563)),
+          child: Icon(icon, size: 20, color: AppColors.primary),
         ),
         const SizedBox(width: 12),
         Column(
@@ -360,12 +385,12 @@ class _ModelScreenState extends State<ModelScreen> {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 2),
             Text(
               value,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF374151), fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -383,21 +408,14 @@ class _ModelScreenState extends State<ModelScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Metric Header
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -406,7 +424,7 @@ class _ModelScreenState extends State<ModelScreen> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
+                  color: AppColors.textPrimary,
                 ),
               ),
               Row(
@@ -456,21 +474,15 @@ class _ModelScreenState extends State<ModelScreen> {
     );
   }
 
-  Widget _buildAdditionalMetricsCard(Map<String, dynamic> data) {
+  Widget _buildAdditionalMetricsCard(double recall, String dateString) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         children: [
@@ -479,14 +491,14 @@ class _ModelScreenState extends State<ModelScreen> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.track_changes_rounded, color: Color(0xFF6B7280), size: 20),
+                  Icon(Icons.track_changes_rounded, color: AppColors.primary, size: 20),
                   SizedBox(width: 10),
                   Text(
                     'Recall',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -494,31 +506,31 @@ class _ModelScreenState extends State<ModelScreen> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: Text(
-                  '${data['recall']}',
-                  key: ValueKey<double>(data['recall']),
+                  '${(recall * 100).toStringAsFixed(1)}%',
+                  key: ValueKey<double>(recall),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1F2937),
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
-          const Divider(height: 24, thickness: 1, color: Color(0xFFE5E7EB)),
+          const Divider(height: 24, thickness: 1, color: AppColors.borderLight),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Row(
                 children: [
-                  Icon(Icons.update_rounded, color: Color(0xFF6B7280), size: 20),
+                  Icon(Icons.update_rounded, color: AppColors.primary, size: 20),
                   SizedBox(width: 10),
                   Text(
                     'Last Update',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -526,12 +538,12 @@ class _ModelScreenState extends State<ModelScreen> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: Text(
-                  data['lastUpdate'],
-                  key: ValueKey<String>(data['lastUpdate']),
+                  dateString,
+                  key: ValueKey<String>(dateString),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1F2937),
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -569,7 +581,7 @@ class MetricChartPainter extends CustomPainter {
 
     // Draw horizontal and vertical grid lines
     final gridPaint = Paint()
-      ..color = const Color(0xFFF3F4F6)
+      ..color = AppColors.borderLight
       ..strokeWidth = 1.5;
 
     int horizontalLines = 4;
@@ -592,8 +604,6 @@ class MetricChartPainter extends CustomPainter {
 
     for (int i = 0; i < dataPoints.length; i++) {
       double x = i * stepX;
-      // Map metric value (0.0 to 1.0) to chart height
-      // Add padding at top and bottom to fit dots nicely
       double y = 10 + (size.height - 20) * (1.0 - dataPoints[i]);
       points.add(Offset(x, y));
     }
@@ -638,7 +648,6 @@ class MetricChartPainter extends CustomPainter {
     canvas.drawPath(fillPath, paintFill);
     canvas.drawPath(path, paintLine);
 
-    // Draw interactive dot markers at each epoch point
     final dotPaint = Paint()
       ..color = lineColor
       ..style = PaintingStyle.fill;
