@@ -31,21 +31,19 @@ class _ModelScreenState extends State<ModelScreen> {
         if (mounted) {
           setState(() {
             if (data.isNotEmpty) {
-              _models = data;
-              // default to latest model (last element)
-              _selectedModelIndex = _models.length - 1;
+              _models = [data.last];
             } else {
-              _models = _getDefaultModels();
-              _selectedModelIndex = 1;
+              _models = [_getDefaultModels().last];
             }
+            _selectedModelIndex = 0;
             _isLoading = false;
           });
         }
       } else {
         if (mounted) {
           setState(() {
-            _models = _getDefaultModels();
-            _selectedModelIndex = 1;
+            _models = [_getDefaultModels().last];
+            _selectedModelIndex = 0;
             _isLoading = false;
           });
         }
@@ -53,8 +51,8 @@ class _ModelScreenState extends State<ModelScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _models = _getDefaultModels();
-          _selectedModelIndex = 1;
+          _models = [_getDefaultModels().last];
+          _selectedModelIndex = 0;
           _isLoading = false;
         });
       }
@@ -162,23 +160,16 @@ class _ModelScreenState extends State<ModelScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Creative Sliding/Pill Switcher
+              // 1. Active Model Card with details
               StaggeredFadeSlide(
                 index: 0,
-                child: _buildDynamicSwitcher(),
-              ),
-              const SizedBox(height: 24),
-
-              // 2. Active Model Card with details
-              StaggeredFadeSlide(
-                index: 1,
                 child: _buildModelInfoCard(name, status, dataset, inferenceTime),
               ),
               const SizedBox(height: 24),
 
-              // 3. Metric: Precision
+              // 2. Metric: Precision
               StaggeredFadeSlide(
-                index: 2,
+                index: 1,
                 child: _buildMetricChartCard(
                   title: 'Precision',
                   value: precision,
@@ -188,9 +179,9 @@ class _ModelScreenState extends State<ModelScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 4. Metric: Accuracy
+              // 3. Metric: Accuracy
               StaggeredFadeSlide(
-                index: 3,
+                index: 2,
                 child: _buildMetricChartCard(
                   title: 'Accuracy',
                   value: accuracy,
@@ -200,9 +191,9 @@ class _ModelScreenState extends State<ModelScreen> {
               ),
               const SizedBox(height: 24),
 
-              // 5. Additional Metrics (Recall & Last Update)
+              // 4. Additional Metrics (Recall & Last Update)
               StaggeredFadeSlide(
-                index: 4,
+                index: 3,
                 child: _buildAdditionalMetricsCard(recall, dateString),
               ),
             ],
@@ -342,6 +333,15 @@ class _ModelScreenState extends State<ModelScreen> {
               fontSize: 14,
               color: AppColors.textTertiary,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Model Convolutional Neural Network (CNN) yang terintegrasi dengan klasifikasi Support Vector Machine (SVM). Model ini dilatih secara khusus untuk mendeteksi kesegaran dan kelayakan telur secara instan melalui ekstraksi fitur gambar dengan presisi tinggi.',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              height: 1.5,
             ),
           ),
           const Divider(height: 28, thickness: 1, color: AppColors.borderLight),

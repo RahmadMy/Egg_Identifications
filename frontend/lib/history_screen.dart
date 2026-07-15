@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'app_theme.dart';
+import 'user_session.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -15,79 +16,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _isLoading = true;
   String _errorMessage = '';
 
-  // 10 mock items representing clean egg items/records
-  final List<dynamic> _mockHistoryData = [
-    {
-      'id': 101,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '98.5',
-      'tanggal_scan': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1506976785307-8732e854ad03?w=400&q=80',
-    },
-    {
-      'id': 102,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '97.2',
-      'tanggal_scan': DateTime.now().subtract(const Duration(hours: 5)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1516448424440-9dbca97779c1?w=400&q=80',
-    },
-    {
-      'id': 103,
-      'label_hasil': 'Bad Egg',
-      'confidence_score': '95.8',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1598965402089-897ce52e8355?w=400&q=80',
-    },
-    {
-      'id': 104,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '99.1',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 1, hours: 4)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1587486913049-53fc88980cfc?w=400&q=80',
-    },
-    {
-      'id': 105,
-      'label_hasil': 'Bad Egg',
-      'confidence_score': '94.2',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 2)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1569340476532-83b63b85a76e?w=400&q=80',
-    },
-    {
-      'id': 106,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '96.5',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 3)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1518569656558-0f257c50567f?w=400&q=80',
-    },
-    {
-      'id': 107,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '97.8',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 4)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400&q=80',
-    },
-    {
-      'id': 108,
-      'label_hasil': 'Bad Egg',
-      'confidence_score': '93.5',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 5)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1553163147-622ab57b6874?w=400&q=80',
-    },
-    {
-      'id': 109,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '98.0',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1627724456804-331b09b5003f?w=400&q=80',
-    },
-    {
-      'id': 110,
-      'label_hasil': 'Good Egg',
-      'confidence_score': '96.9',
-      'tanggal_scan': DateTime.now().subtract(const Duration(days: 7)).toIso8601String(),
-      'image_path': 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400&q=80',
-    },
-  ];
+  static const String _baseUrl = 'http://127.0.0.1:5000';
 
   @override
   void initState() {
@@ -95,42 +24,58 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _fetchHistory();
   }
 
+  // ─── Fetch history dari backend berdasarkan user yang login ──────────────
   Future<void> _fetchHistory() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = '';
+    });
+
     try {
-      const String apiUrl = 'http://localhost:5000/api/history';
-      final response = await http.get(Uri.parse(apiUrl));
+      final int userId = UserSession.user?['id'] ?? 0;
+      if (userId == 0) {
+        setState(() {
+          _errorMessage = 'Sesi pengguna tidak ditemukan.\nSilakan login ulang.';
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final response = await http
+          .get(Uri.parse('$_baseUrl/api/history/user/$userId'))
+          .timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
-        if (mounted) {
-          final List<dynamic> data = json.decode(response.body);
-          setState(() {
-            _historyData = data.isEmpty ? _mockHistoryData : data;
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _historyData = _mockHistoryData;
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
+        final List<dynamic> data = json.decode(response.body);
         setState(() {
-          _historyData = _mockHistoryData;
+          _historyData = data;
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              'Gagal memuat riwayat (${response.statusCode}).\nCoba lagi beberapa saat.';
           _isLoading = false;
         });
       }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Tidak dapat terhubung ke server.\nPastikan backend berjalan di port 5000.';
+        _isLoading = false;
+      });
     }
   }
 
+  // ─── Hapus satu history ──────────────────────────────────────────────────
   Future<void> _deleteHistory(int id) async {
-    bool confirm =
-        await showDialog(
+    final bool confirm =
+        await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
             ),
@@ -143,26 +88,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     color: AppColors.errorLight,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.delete_outline_rounded,
-                      color: AppColors.error, size: 22),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
-                const Text('Hapus Histori?',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                const Text(
+                  'Hapus Riwayat?',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                ),
               ],
             ),
             content: const Text(
-              'Data prediksi ini akan dihapus permanen.',
+              'Data prediksi ini akan dihapus permanen dan tidak bisa dikembalikan.',
               style: TextStyle(color: AppColors.textSecondary),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal',
-                    style: TextStyle(color: AppColors.textSecondary)),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text(
+                  'Batal',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
               ),
               ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => Navigator.pop(ctx, true),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white,
@@ -171,8 +123,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Hapus',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Hapus',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
@@ -182,163 +136,47 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (!confirm) return;
 
     try {
-      final response = await http.delete(
-        Uri.parse('http://localhost:5000/api/history/$id'),
-      );
+      final response = await http
+          .delete(Uri.parse('$_baseUrl/api/history/$id'))
+          .timeout(const Duration(seconds: 10));
+
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         setState(() {
           _historyData.removeWhere((item) => item['id'] == id);
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.check_circle, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
-                  const Text('Histori berhasil dihapus'),
-                ],
-              ),
-              backgroundColor: AppColors.success,
-            ),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gagal menghapus histori'),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Error jaringan saat menghapus'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _showEditDialog(dynamic item) async {
-    TextEditingController labelController = TextEditingController(
-      text: item['label_hasil'],
-    );
-
-    bool confirm =
-        await showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            backgroundColor: AppColors.surface,
-            title: Row(
+          SnackBar(
+            content: const Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.infoLight,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.edit_rounded,
-                      color: AppColors.info, size: 22),
-                ),
-                const SizedBox(width: 12),
-                const Text('Edit Status',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                Icon(Icons.check_circle, color: Colors.white, size: 20),
+                SizedBox(width: 10),
+                Text('Riwayat berhasil dihapus'),
               ],
             ),
-            content: TextField(
-              controller: labelController,
-              decoration: buildInputDecoration(
-                hintText: 'Status (Fresh / Rotten / Damage)',
-                prefixIcon: Icons.label_outline_rounded,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal',
-                    style: TextStyle(color: AppColors.textSecondary)),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text('Simpan',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ],
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            margin: const EdgeInsets.all(16),
           ),
-        ) ??
-        false;
-
-    if (!confirm) return;
-
-    String newLabel = labelController.text.trim();
-    if (newLabel.isEmpty) return;
-
-    int id = item['id'];
-
-    try {
-      final response = await http.put(
-        Uri.parse('http://localhost:5000/api/history/$id'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'label_hasil': newLabel}),
-      );
-
-      if (response.statusCode == 200) {
-        setState(() {
-          int index = _historyData.indexWhere((element) => element['id'] == id);
-          if (index != -1) {
-            _historyData[index]['label_hasil'] = newLabel;
-          }
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.check_circle, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
-                  const Text('Status berhasil diperbarui'),
-                ],
-              ),
-              backgroundColor: AppColors.success,
-            ),
-          );
-        }
+        );
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gagal memperbarui status'),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Error jaringan saat memperbarui'),
+            content: Text('Gagal menghapus riwayat'),
             backgroundColor: AppColors.error,
           ),
         );
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Error jaringan saat menghapus'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -348,7 +186,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       backgroundColor: AppColors.bg,
       appBar: buildPremiumAppBar(
         context: context,
-        title: 'Riwayat',
+        title: 'Riwayat Scan',
         titleIcon: Icons.history_rounded,
       ),
       body: SafeArea(child: _buildBody()),
@@ -356,6 +194,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildBody() {
+    // ── Loading ──────────────────────────────────────────────────────────────
     if (_isLoading) {
       return Center(
         child: Column(
@@ -363,7 +202,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.primarySurface,
                 shape: BoxShape.circle,
               ),
@@ -390,6 +229,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     }
 
+    // ── Error ────────────────────────────────────────────────────────────────
     if (_errorMessage.isNotEmpty) {
       return Center(
         child: Padding(
@@ -399,12 +239,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppColors.errorLight,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.cloud_off_rounded,
-                    size: 48, color: AppColors.error),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 48,
+                  color: AppColors.error,
+                ),
               ),
               const SizedBox(height: 24),
               Text(
@@ -420,13 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               PrimaryButton(
                 label: 'Coba Lagi',
                 icon: Icons.refresh_rounded,
-                onPressed: () {
-                  setState(() {
-                    _isLoading = true;
-                    _errorMessage = '';
-                  });
-                  _fetchHistory();
-                },
+                onPressed: _fetchHistory,
               ),
             ],
           ),
@@ -434,6 +271,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     }
 
+    // ── Empty State ──────────────────────────────────────────────────────────
     if (_historyData.isEmpty) {
       return Center(
         child: Column(
@@ -462,29 +300,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Data scan akan muncul di sini',
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.textTertiary,
-              ),
+              'Hasil scan telur akan tampil di sini',
+              style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
             ),
           ],
         ),
       );
     }
 
+    // ── List Data Asli dari Database ─────────────────────────────────────────
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () async {
-        setState(() {
-          _isLoading = true;
-          _errorMessage = '';
-        });
-        await _fetchHistory();
-      },
+      onRefresh: _fetchHistory,
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-        itemCount: _historyData.length + 1, // +1 for header
+        itemCount: _historyData.length + 1, // +1 untuk header
         itemBuilder: (context, index) {
           if (index == 0) {
             return Padding(
@@ -502,8 +332,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.format_list_bulleted_rounded,
-                            color: AppColors.primary, size: 16),
+                        const Icon(
+                          Icons.format_list_bulleted_rounded,
+                          color: AppColors.primary,
+                          size: 16,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           '${_historyData.length} data',
@@ -520,6 +353,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             );
           }
+
           final item = _historyData[index - 1];
           return StaggeredFadeSlide(
             index: index,
@@ -532,48 +366,54 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildHistoryCard(dynamic item) {
-    // Format tanggal
-    String formattedDate = '';
+    // ── Format tanggal ───────────────────────────────────────────────────────
+    String formattedDate = '-';
     if (item['tanggal_scan'] != null) {
       try {
-        DateTime date = DateTime.parse(item['tanggal_scan']);
-        String day = date.day.toString().padLeft(2, '0');
-        String month = date.month.toString().padLeft(2, '0');
-        String year = date.year.toString();
-        formattedDate = '$day-$month-$year';
-      } catch (e) {
+        final DateTime date = DateTime.parse(item['tanggal_scan'].toString());
+        final String day = date.day.toString().padLeft(2, '0');
+        final String month = date.month.toString().padLeft(2, '0');
+        final String year = date.year.toString();
+        final String hour = date.hour.toString().padLeft(2, '0');
+        final String min = date.minute.toString().padLeft(2, '0');
+        formattedDate = '$day/$month/$year  $hour:$min';
+      } catch (_) {
         formattedDate = item['tanggal_scan'].toString();
       }
     }
 
-    String confidence = item['confidence_score'] != null
-        ? '${item['confidence_score']}%'
-        : '0%';
-    String label = item['label_hasil'] ?? 'Unknown';
-    String imagePath = item['image_path'] ?? '';
+    // ── Field dari DB ────────────────────────────────────────────────────────
+    final String label = item['label_hasil']?.toString() ?? 'Unknown';
+    final dynamic rawScore = item['confidence_score'];
+    final double scoreValue =
+        rawScore is num ? rawScore.toDouble() : double.tryParse(rawScore?.toString() ?? '0') ?? 0.0;
+    final String confidence =
+        '${scoreValue >= 1 ? scoreValue.toStringAsFixed(1) : (scoreValue * 100).toStringAsFixed(1)}%';
 
-    // Tentukan Warna & Icon berdasarkan status
+    // image_patch = nama file (disimpan di folder public/uploads backend)
+    final String imagePatch = item['image_patch']?.toString() ?? '';
+    final String imageUrl = imagePatch.isNotEmpty
+        ? (imagePatch.startsWith('http')
+            ? imagePatch
+            : '$_baseUrl/uploads/$imagePatch')
+        : '';
+
+    // ── Warna & ikon status ──────────────────────────────────────────────────
     Color statusColor = AppColors.textPrimary;
     IconData statusIcon = Icons.help_outline_rounded;
     Color statusBgColor = AppColors.surfaceVariant;
 
-    String lblStr = label.toLowerCase();
-    if (lblStr.contains('rotten') ||
-        lblStr.contains('damage') ||
-        lblStr.contains('rusak') ||
-        lblStr.contains('bad')) {
+    final String lblLower = label.toLowerCase();
+    if (lblLower == 'bad' ||
+        lblLower.contains('rotten') ||
+        lblLower.contains('damage') ||
+        lblLower.contains('rusak')) {
       statusColor = AppColors.error;
       statusIcon = Icons.cancel_rounded;
       statusBgColor = AppColors.errorLight;
-    } else if (lblStr.contains('fresh') && !lblStr.contains('non')) {
-      statusColor = AppColors.success;
-      statusIcon = Icons.check_circle_rounded;
-      statusBgColor = AppColors.successLight;
-    } else if (lblStr.contains('non fresh')) {
-      statusColor = AppColors.warning;
-      statusIcon = Icons.warning_rounded;
-      statusBgColor = AppColors.warningLight;
-    } else if (lblStr.contains('good')) {
+    } else if (lblLower == 'good' ||
+        lblLower.contains('fresh') ||
+        lblLower.contains('baik')) {
       statusColor = AppColors.success;
       statusIcon = Icons.check_circle_rounded;
       statusBgColor = AppColors.successLight;
@@ -591,7 +431,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Gambar (Kiri)
+            // ── Thumbnail gambar (kiri) ──────────────────────────────────────
             Container(
               width: 100,
               constraints: const BoxConstraints(minHeight: 100),
@@ -602,13 +442,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 color: AppColors.surfaceVariant,
               ),
               clipBehavior: Clip.antiAlias,
-              child: imagePath.isNotEmpty
+              child: imageUrl.isNotEmpty
                   ? Image.network(
-                      imagePath.startsWith('http')
-                          ? imagePath
-                          : 'http://localhost:5000/$imagePath',
+                      imageUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Center(
+                      errorBuilder: (_, __, ___) => const Center(
                         child: Icon(
                           Icons.egg_alt_rounded,
                           size: 36,
@@ -616,7 +454,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ),
                     )
-                  : Center(
+                  : const Center(
                       child: Icon(
                         Icons.egg_alt_rounded,
                         size: 36,
@@ -625,7 +463,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
             ),
 
-            // Teks Info (Kanan)
+            // ── Info (kanan) ──────────────────────────────────────────────────
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(
@@ -642,7 +480,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Status badge
+                          // Badge status
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -672,10 +510,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
+
+                          // Confidence
                           Row(
                             children: [
-                              Icon(Icons.speed_rounded,
-                                  color: AppColors.textTertiary, size: 16),
+                              const Icon(
+                                Icons.speed_rounded,
+                                color: AppColors.textTertiary,
+                                size: 16,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 confidence,
@@ -688,17 +531,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             ],
                           ),
                           const SizedBox(height: 4),
+
+                          // Tanggal
                           Row(
                             children: [
-                              Icon(Icons.calendar_today_rounded,
-                                  color: AppColors.textTertiary, size: 14),
+                              const Icon(
+                                Icons.calendar_today_rounded,
+                                color: AppColors.textTertiary,
+                                size: 14,
+                              ),
                               const SizedBox(width: 4),
-                              Text(
-                                formattedDate,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textTertiary,
-                                  fontWeight: FontWeight.w500,
+                              Flexible(
+                                child: Text(
+                                  formattedDate,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textTertiary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -706,7 +557,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ],
                       ),
                     ),
-                    // Menu Action (Edit & Delete)
+
+                    // ── Tombol Hapus ─────────────────────────────────────────
                     PopupMenuButton<String>(
                       color: AppColors.surface,
                       surfaceTintColor: AppColors.surface,
@@ -726,32 +578,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ),
                       onSelected: (value) {
-                        if (value == 'edit') {
-                          _showEditDialog(item);
-                        } else if (value == 'delete') {
-                          _deleteHistory(item['id']);
+                        if (value == 'delete') {
+                          _deleteHistory(item['id'] as int);
                         }
                       },
-                      itemBuilder: (BuildContext context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.infoLight,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.edit_rounded,
-                                    size: 16, color: AppColors.info),
-                              ),
-                              const SizedBox(width: 10),
-                              const Text('Edit Status',
-                                  style: TextStyle(fontWeight: FontWeight.w500)),
-                            ],
-                          ),
-                        ),
+                      itemBuilder: (BuildContext ctx) => [
                         PopupMenuItem(
                           value: 'delete',
                           child: Row(
@@ -762,8 +593,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   color: AppColors.errorLight,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(Icons.delete_rounded,
-                                    size: 16, color: AppColors.error),
+                                child: const Icon(
+                                  Icons.delete_rounded,
+                                  size: 16,
+                                  color: AppColors.error,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               const Text(

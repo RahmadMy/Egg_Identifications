@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -33,7 +34,7 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
 
   // ─── URL API ────────────────────────────────────────────────────────────────
   static const String _flaskBaseUrl = 'http://127.0.0.1:8000';
-  static const String _nodeBaseUrl  = 'http://127.0.0.1:5000';
+  static const String _nodeBaseUrl = 'http://127.0.0.1:5000';
 
   // Progress animation
   late AnimationController _progressController;
@@ -44,7 +45,7 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
     super.initState();
     if (widget.initialImageBytes != null) {
       _selectedImageBytes = widget.initialImageBytes;
-      _selectedImageName  = widget.initialImageName ?? 'image.jpg';
+      _selectedImageName = widget.initialImageName ?? 'image.jpg';
     }
     _progressController = AnimationController(
       vsync: this,
@@ -72,8 +73,8 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
       final bytes = await picked.readAsBytes();
       setState(() {
         _selectedImageBytes = bytes;
-        _selectedImageName  = picked.name;
-        _statusMessage      = '';
+        _selectedImageName = picked.name;
+        _statusMessage = '';
       });
     }
   }
@@ -86,7 +87,7 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
     }
 
     setState(() {
-      _isLoading     = true;
+      _isLoading = true;
       _statusMessage = 'Mengirim gambar ke model AI...';
     });
     _progressController.forward(from: 0);
@@ -94,7 +95,7 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
     try {
       // 1️⃣  Upload ke Flask ML API
       final flaskUri = Uri.parse('$_flaskBaseUrl/predict');
-      final request  = http.MultipartRequest('POST', flaskUri);
+      final request = http.MultipartRequest('POST', flaskUri);
       request.files.add(
         http.MultipartFile.fromBytes(
           'file',
@@ -115,17 +116,31 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
       }
 
       final Map<String, dynamic> mlResult = json.decode(responseBody);
-      final String  label      = mlResult['label']      ?? 'Unknown';
-      final double  confidence = (mlResult['confidence'] as num).toDouble();
-      final double  probGood   = (mlResult['prob_good']  as num).toDouble();
-      final double  probBad    = (mlResult['prob_bad']   as num).toDouble();
+      final String label = mlResult['label'] ?? 'Unknown';
+      final double confidence = (mlResult['confidence'] as num).toDouble();
+      final double probGood = (mlResult['prob_good'] as num).toDouble();
+      final double probBad = (mlResult['prob_bad'] as num).toDouble();
+
+      // Normalisasi label agar sesuai ENUM DB: enum('Bad', 'Good')
+      // ML model mungkin mengembalikan 'Good Egg', 'Bad Egg', 'good', dst.
+      final String labelNormalized = _normalizeLabelForDB(label);
 
       // 2️⃣  Simpan ke history Node.js backend
       setState(() => _statusMessage = 'Menyimpan ke riwayat...');
-      await _saveHistory(
-        label:      label,
+      final bool saved = await _saveHistory(
+        label: labelNormalized,
         confidence: confidence,
       );
+
+      if (!saved && mounted) {
+        // Tetap lanjut ke result screen, tapi beri tahu user
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ Prediksi selesai, tapi gagal simpan ke riwayat'),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+      }
 
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -136,11 +151,11 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
         context,
         SmoothPageRoute(
           page: ResultScreen(
-            label:       label,
-            confidence:  confidence,
-            probGood:    probGood,
-            probBad:     probBad,
-            imageBytes:  _selectedImageBytes,
+            label: label,
+            confidence: confidence,
+            probGood: probGood,
+            probBad: probBad,
+            imageBytes: _selectedImageBytes,
           ),
         ),
       );
@@ -158,28 +173,84 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
     }
   }
 
-  // ─── Simpan history ke Node.js ─────────────────────────────────────────────
-  Future<void> _saveHistory({
+  // ─── Normalisasi label dari ML → sesuai ENUM DB ('Bad' | 'Good') ──────────
+  String _normalizeLabelForDB(String rawLabel) {
+    final String lower = rawLabel.toLowerCase().trim();
+    if (lower.contains('good') ||
+        lower.contains('baik') ||
+        lower.contains('fresh')) {
+      return 'Good';
+    } else if (lower.contains('bad') ||
+        lower.contains('rotten') ||
+        lower.contains('rusak') ||
+        lower.contains('damage')) {
+      return 'Bad';
+    }
+    // fallback: ambil kata pertama, kapitalisasi
+    final String first = rawLabel.trim().split(' ').first;
+    return first[0].toUpperCase() + first.substring(1).toLowerCase();
+  }
+
+  // ─── Simpan history ke Node.js dengan upload gambar (multipart) ───────────
+  Future<bool> _saveHistory({
     required String label,
     required double confidence,
   }) async {
     try {
-      final userId = UserSession.user?['id'] ?? 1;
-      final body   = json.encode({
-        'id_users'        : userId,
-        'id_model'        : 1,
-        'image_path'      : _selectedImageName,
-        'label_hasil'     : label,
-        'confidence_score': confidence.toStringAsFixed(2),
-      });
+      final dynamic userId = UserSession.user?['id'] ?? 0;
+      if (userId == 0) {
+        debugPrint('Warning: UserSession.user tidak ada, skip simpan history');
+        return false;
+      }
 
-      await http.post(
+      // Gunakan MultipartRequest agar file gambar ikut terkirim ke backend
+      final request = http.MultipartRequest(
+        'POST',
         Uri.parse('$_nodeBaseUrl/api/history'),
-        headers: {'Content-Type': 'application/json'},
-        body: body,
-      ).timeout(const Duration(seconds: 10));
-    } catch (_) {
-      debugPrint('Warning: Gagal simpan history ke backend');
+      );
+
+      // Field teks
+      request.fields['id_users'] = userId.toString();
+      request.fields['label_hasil'] = label; // 'Good' atau 'Bad'
+      request.fields['confidence_score'] = confidence.toStringAsFixed(4);
+
+      // Lampirkan file gambar jika ada (field name harus 'image' sesuai backend)
+      if (_selectedImageBytes != null) {
+        final ext = _selectedImageName.contains('.')
+            ? _selectedImageName.split('.').last
+            : 'jpg';
+        final mimeType = ext == 'png' ? 'image/png' : 'image/jpeg';
+
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'image', // ← nama field di multer backend
+            _selectedImageBytes!,
+            filename: _selectedImageName,
+            contentType: MediaType('image', ext == 'png' ? 'png' : 'jpeg'),
+          ),
+        );
+        debugPrint('Upload gambar: $_selectedImageName ($mimeType)');
+      }
+
+      debugPrint(
+        'Saving history multipart: user=$userId, label=$label, conf=$confidence',
+      );
+
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 20),
+      );
+      final respBody = await streamed.stream.bytesToString();
+
+      if (streamed.statusCode == 201) {
+        debugPrint('✅ History + gambar tersimpan. Response: $respBody');
+        return true;
+      } else {
+        debugPrint('❌ Backend error ${streamed.statusCode}: $respBody');
+        return false;
+      }
+    } catch (e) {
+      debugPrint('❌ Exception saat simpan history: $e');
+      return false;
     }
   }
 
@@ -188,7 +259,7 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
     if (!mounted) return;
     _progressController.stop();
     setState(() {
-      _isLoading     = false;
+      _isLoading = false;
       _statusMessage = '';
     });
     _showSnack(message, isError: true);
@@ -200,7 +271,9 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
         content: Row(
           children: [
             Icon(
-              isError ? Icons.error_outline_rounded : Icons.check_circle_rounded,
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.check_circle_rounded,
               color: Colors.white,
               size: 20,
             ),
@@ -249,7 +322,9 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
                           width: _selectedImageBytes != null ? 2 : 1,
                         ),
                         boxShadow: _selectedImageBytes != null
-                            ? AppShadows.glow(AppColors.primary.withOpacity(0.3))
+                            ? AppShadows.glow(
+                                AppColors.primary.withOpacity(0.3),
+                              )
                             : AppShadows.soft,
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -257,7 +332,10 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
                           ? Stack(
                               fit: StackFit.expand,
                               children: [
-                                Image.memory(_selectedImageBytes!, fit: BoxFit.cover),
+                                Image.memory(
+                                  _selectedImageBytes!,
+                                  fit: BoxFit.cover,
+                                ),
                                 // Overlay gradient
                                 Positioned(
                                   bottom: 0,
@@ -283,7 +361,9 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
                                   right: 16,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 8),
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.white.withOpacity(0.9),
                                       borderRadius: BorderRadius.circular(24),
@@ -297,7 +377,11 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
                                     child: const Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.edit_rounded, color: AppColors.primary, size: 16),
+                                        Icon(
+                                          Icons.edit_rounded,
+                                          color: AppColors.primary,
+                                          size: 16,
+                                        ),
                                         SizedBox(width: 6),
                                         Text(
                                           'Ganti Foto',
@@ -403,8 +487,12 @@ class _UploadPhotoScreenState extends State<UploadPhotoScreen>
                               child: LinearProgressIndicator(
                                 value: _progressAnim.value,
                                 minHeight: 4,
-                                backgroundColor: AppColors.primary.withOpacity(0.15),
-                                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                backgroundColor: AppColors.primary.withOpacity(
+                                  0.15,
+                                ),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
+                                ),
                               ),
                             );
                           },

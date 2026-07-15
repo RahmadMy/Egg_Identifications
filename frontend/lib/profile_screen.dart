@@ -92,7 +92,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 itemCount: _avatars.length,
                 itemBuilder: (context, index) {
                   final avatarUrl = _avatars[index];
-                  final isSelected = UserSession.user?['avatar_url'] == avatarUrl;
+                  final isSelected =
+                      UserSession.user?['avatar_url'] == avatarUrl;
                   return GestureDetector(
                     onTap: () {
                       setState(() {
@@ -104,10 +105,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : Colors.transparent,
+                          color: isSelected
+                              ? AppColors.primary
+                              : Colors.transparent,
                           width: 3,
                         ),
-                        boxShadow: isSelected ? AppShadows.glow(AppColors.primary) : null,
+                        boxShadow: isSelected
+                            ? AppShadows.glow(AppColors.primary)
+                            : null,
                       ),
                       child: ClipOval(
                         child: Container(
@@ -116,7 +121,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             avatarUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.person, color: AppColors.textTertiary),
+                                const Icon(
+                                  Icons.person,
+                                  color: AppColors.textTertiary,
+                                ),
                           ),
                         ),
                       ),
@@ -135,8 +143,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = UserSession.user;
     if (user == null) return;
 
-    final TextEditingController nameController = TextEditingController(text: user['name']);
-    final TextEditingController emailController = TextEditingController(text: user['email']);
+    final TextEditingController nameController = TextEditingController(
+      text: user['name'],
+    );
+    final TextEditingController emailController = TextEditingController(
+      text: user['email'],
+    );
     final TextEditingController oldPasswordController = TextEditingController();
     final TextEditingController newPasswordController = TextEditingController();
 
@@ -158,7 +170,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: AppColors.primarySurface,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.edit_rounded, color: AppColors.primary, size: 22),
+                    child: const Icon(
+                      Icons.edit_rounded,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Text(
@@ -272,10 +288,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profileResponse = await http.put(
         Uri.parse('http://localhost:5000/api/users/$userId'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': newName,
-          'email': newEmail,
-        }),
+        body: jsonEncode({'name': newName, 'email': newEmail}),
       );
 
       // 2. Update Password if specified
@@ -293,7 +306,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final errBody = jsonDecode(passwordResponse.body);
           throw Exception(errBody['message'] ?? 'Gagal memperbarui password');
         }
-        
+
         UserSession.user?['password'] = newPassword;
       }
 
@@ -347,12 +360,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = UserSession.user ?? {
-      'id': 1,
-      'name': 'Rahmad Mardeyuza',
-      'email': 'Rahmadyuza321@gmail.com',
-      'password': 'password123',
-    };
+    final user =
+        UserSession.user ??
+        {
+          'id': 1,
+          'name': 'Rahmad Mardeyuza',
+          'email': 'Rahmadyuza321@gmail.com',
+          'password': 'password123',
+        };
 
     final String name = user['name'] ?? '';
     final String email = user['email'] ?? '';
@@ -384,7 +399,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          border: Border.all(
+                            color: AppColors.border.withOpacity(0.5),
+                            width: 1,
+                          ),
                           boxShadow: AppShadows.soft,
                         ),
                         child: Column(
@@ -394,7 +412,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               height: 100,
                               decoration: const BoxDecoration(
                                 gradient: AppColors.primaryGradient,
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(22),
+                                ),
                               ),
                             ),
                             // Avatar overlapping the stripe
@@ -418,15 +438,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             decoration: BoxDecoration(
                                               color: AppColors.surfaceVariant,
                                               shape: BoxShape.circle,
-                                              border: Border.all(color: AppColors.border, width: 1.5),
+                                              border: Border.all(
+                                                color: AppColors.border,
+                                                width: 1.5,
+                                              ),
                                             ),
                                             child: ClipOval(
                                               child: avatarUrl != null
                                                   ? Image.network(
                                                       avatarUrl,
                                                       fit: BoxFit.cover,
-                                                      errorBuilder: (context, error, stackTrace) =>
-                                                          const Icon(Icons.person_rounded, size: 65, color: AppColors.primary),
+                                                      errorBuilder:
+                                                          (
+                                                            context,
+                                                            error,
+                                                            stackTrace,
+                                                          ) => const Icon(
+                                                            Icons
+                                                                .person_rounded,
+                                                            size: 65,
+                                                            color: AppColors
+                                                                .primary,
+                                                          ),
                                                     )
                                                   : const Icon(
                                                       Icons.person_rounded,
@@ -468,11 +501,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 6,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: AppColors.successLight,
                                       borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(color: AppColors.success.withOpacity(0.3), width: 1),
+                                      border: Border.all(
+                                        color: AppColors.success.withOpacity(
+                                          0.3,
+                                        ),
+                                        width: 1,
+                                      ),
                                     ),
                                     child: const Text(
                                       'Anggota Aktif',
@@ -491,7 +532,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    
+
                     // 2. Account Details Card
                     StaggeredFadeSlide(
                       index: 1,
@@ -499,7 +540,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          border: Border.all(
+                            color: AppColors.border.withOpacity(0.5),
+                            width: 1,
+                          ),
                           boxShadow: AppShadows.soft,
                         ),
                         padding: const EdgeInsets.all(24.0),
@@ -515,7 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 20),
-                            
+
                             // ID Row
                             _buildDetailRow(
                               icon: Icons.fingerprint_rounded,
@@ -525,9 +569,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 12.0),
-                              child: Divider(color: AppColors.borderLight, height: 1),
+                              child: Divider(
+                                color: AppColors.borderLight,
+                                height: 1,
+                              ),
                             ),
-                            
+
                             // Email Row
                             _buildDetailRow(
                               icon: Icons.alternate_email_rounded,
@@ -537,9 +584,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 12.0),
-                              child: Divider(color: AppColors.borderLight, height: 1),
+                              child: Divider(
+                                color: AppColors.borderLight,
+                                height: 1,
+                              ),
                             ),
-                            
+
                             // Password Row
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
@@ -559,7 +609,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Password',
@@ -571,7 +622,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
-                                        _obscurePassword ? '••••••••••••' : password,
+                                        _obscurePassword
+                                            ? '••••••••••••'
+                                            : password,
                                         style: const TextStyle(
                                           color: AppColors.textPrimary,
                                           fontWeight: FontWeight.bold,
@@ -583,7 +636,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                                 IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
                                     color: AppColors.textTertiary,
                                     size: 20,
                                   ),
@@ -602,7 +657,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    
+
                     // 3. Settings & Actions Card
                     StaggeredFadeSlide(
                       index: 2,
@@ -610,7 +665,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border.withOpacity(0.5), width: 1),
+                          border: Border.all(
+                            color: AppColors.border.withOpacity(0.5),
+                            width: 1,
+                          ),
                           boxShadow: AppShadows.soft,
                         ),
                         padding: const EdgeInsets.all(24.0),
@@ -626,13 +684,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 20),
-                            
+
                             // Edit Profil Tile
                             InkWell(
                               onTap: _showEditDialog,
                               borderRadius: BorderRadius.circular(16),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8.0,
+                                  horizontal: 4.0,
+                                ),
                                 child: Row(
                                   children: [
                                     Container(
@@ -669,15 +730,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 8.0),
-                              child: Divider(color: AppColors.borderLight, height: 1),
+                              child: Divider(
+                                color: AppColors.borderLight,
+                                height: 1,
+                              ),
                             ),
-                            
+
                             // Logout Tile
                             InkWell(
                               onTap: _logout,
                               borderRadius: BorderRadius.circular(16),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8.0,
+                                  horizontal: 4.0,
+                                ),
                                 child: Row(
                                   children: [
                                     Container(
@@ -739,11 +806,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             color: iconColor.withOpacity(0.1),
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            icon,
-            color: iconColor,
-            size: 20,
-          ),
+          child: Icon(icon, color: iconColor, size: 20),
         ),
         const SizedBox(width: 14),
         Expanded(
